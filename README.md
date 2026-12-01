@@ -25,6 +25,12 @@ Docker status, SSH keys) then shows a menu:
     Docker daemon, registry reachability (catches "server gave HTTP response to
     HTTPS client" and x509 errors, optional login test) and Woodpecker agent
     (state, restarts, server reachability, packet loss, disconnect/auth log patterns)
+12. Custom two-line bash prompt — exit status (✔/✘), time, venv, user@host:dir,
+    git branch with `*` when dirty. Installs to `~/.bash_prompt` (sourced from
+    `~/.bashrc`) for the invoking user; the same option removes it
+13. Install CLI productivity tools — fzf (Ctrl+R fuzzy history), tmux, btop
+14. Download a local copy of the latest script — asks where to save it (Desktop,
+    user home, or a custom path) and sets ownership to the invoking user
 
 Must be run as root (`sudo`). Netplan edits are backed up before being changed.
 

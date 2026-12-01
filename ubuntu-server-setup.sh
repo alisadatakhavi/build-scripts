@@ -1176,6 +1176,186 @@ health_check() {
     press_enter
 }
 
+# ---------------------------------------------------------------------------
+# 12) Custom two-line bash prompt (install / remove)
+# ---------------------------------------------------------------------------
+
+install_custom_prompt() {
+    clear
+    echo -e "${YELLOW}--- Custom two-line bash prompt ---${NC}"
+    echo "Shows: exit status (✔/✘), time, venv, user@host:dir, git branch (* = dirty)."
+    echo
+
+    local user home owner_grp
+    user=$(invoking_user)
+    home=$(invoking_home)
+    if [[ -z "$home" || ! -d "$home" ]]; then
+        echo -e "${RED}Could not determine home directory for '$user'.${NC}"
+        press_enter
+        return
+    fi
+    owner_grp=$(id -gn "$user")
+
+    echo "Target user: $user ($home)"
+    echo "  1) Install / update prompt"
+    echo "  2) Remove prompt"
+    echo "  0) Cancel"
+    local c
+    read -rp "Choice: " c
+
+    local prompt_file="$home/.bash_prompt"
+    local bashrc="$home/.bashrc"
+    local hook='[ -f ~/.bash_prompt ] && source ~/.bash_prompt'
+
+    case "$c" in
+        1)
+            cat > "$prompt_file" << 'EOF'
+parse_git_branch() {
+  local branch=$(git branch 2> /dev/null | sed -e '/^[^*]/d' -e 's/* \(.*\)/\1/')
+  if [ -n "$branch" ]; then
+    local dirty=$(git status --porcelain 2> /dev/null)
+    [ -n "$dirty" ] && echo " ($branch*)" || echo " ($branch)"
+  fi
+}
+
+show_venv() {
+  [ -n "$VIRTUAL_ENV" ] && echo "($(basename "$VIRTUAL_ENV")) "
+}
+
+set_prompt() {
+  local EXIT="$?"
+  local STATUS="\[\e[32m\]✔\[\e[m\]"
+  [ $EXIT -ne 0 ] && STATUS="\[\e[31m\]✘\[\e[m\]"
+
+  PS1="${STATUS} \[\e[36m\][\t]\[\e[m\] \[\e[35m\]\$(show_venv)\[\e[m\]\[\e[32m\]\u@\h\[\e[m\]:\[\e[34m\]\w\[\e[33m\]\$(parse_git_branch)\[\e[m\]\n\$ "
+}
+
+PROMPT_COMMAND=set_prompt
+EOF
+            chown "$user:$owner_grp" "$prompt_file"
+            touch "$bashrc"
+            if ! grep -qF "$hook" "$bashrc"; then
+                echo "$hook" >> "$bashrc"
+            fi
+            chown "$user:$owner_grp" "$bashrc"
+            echo -e "${GREEN}Prompt installed to $prompt_file and hooked into $bashrc.${NC}"
+            echo "Open a new shell (or run: source ~/.bashrc) to see it."
+            ;;
+        2)
+            rm -f "$prompt_file"
+            if [[ -f "$bashrc" ]]; then
+                grep -vxF "$hook" "$bashrc" > "$bashrc.tmp" || true
+                cat "$bashrc.tmp" > "$bashrc"
+                rm -f "$bashrc.tmp"
+            fi
+            echo -e "${GREEN}Prompt removed.${NC} Run 'exec bash' or open a new shell."
+            ;;
+        *) echo "Cancelled." ;;
+    esac
+    press_enter
+}
+
+# ---------------------------------------------------------------------------
+# 13) CLI productivity tools (fzf, tmux, btop)
+# ---------------------------------------------------------------------------
+
+install_cli_productivity_tools() {
+    clear
+    echo -e "${YELLOW}--- Installing CLI productivity tools (fzf, tmux, btop) ---${NC}"
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -y
+    apt-get install -y fzf tmux btop
+
+    local user home owner_grp kb
+    user=$(invoking_user)
+    home=$(invoking_home)
+    owner_grp=$(id -gn "$user")
+    kb='source /usr/share/doc/fzf/examples/key-bindings.bash'
+
+    if [[ -n "$home" && -d "$home" && -f /usr/share/doc/fzf/examples/key-bindings.bash ]]; then
+        touch "$home/.bashrc"
+        if ! grep -qF "$kb" "$home/.bashrc"; then
+            echo "$kb" >> "$home/.bashrc"
+        fi
+        chown "$user:$owner_grp" "$home/.bashrc"
+        echo "fzf key bindings enabled for $user (Ctrl+R = fuzzy history search)."
+    else
+        echo -e "${YELLOW}fzf key-bindings file not found; skipping .bashrc hook.${NC}"
+    fi
+
+    echo -e "${GREEN}fzf, tmux and btop installed.${NC}"
+    press_enter
+}
+
+# ---------------------------------------------------------------------------
+# 14) Download a local copy of this script
+# ---------------------------------------------------------------------------
+
+download_local_copy() {
+    clear
+    echo -e "${YELLOW}--- Download a local copy of this script ---${NC}"
+
+    local user home owner_grp
+    user=$(invoking_user)
+    home=$(invoking_home)
+    owner_grp=$(id -gn "$user")
+    if [[ -z "$home" || ! -d "$home" ]]; then
+        echo -e "${RED}Could not determine home directory for '$user'.${NC}"
+        press_enter
+        return
+    fi
+
+    local url="https://raw.githubusercontent.com/iprimo/build-scripts/main/ubuntu-server-setup.sh"
+    local desktop="$home/Desktop"
+    [[ -d "$desktop" ]] || desktop="$home"
+
+    echo "Where should it be saved?"
+    echo "  1) Desktop        ($desktop)"
+    echo "  2) User home      ($home)"
+    echo "  3) Custom path"
+    echo "  0) Cancel"
+    local c dir
+    read -rp "Choice: " c
+    case "$c" in
+        1) dir="$desktop" ;;
+        2) dir="$home" ;;
+        3) read -rp "Directory path: " dir
+           dir="${dir/#\~/$home}" ;;
+        *) echo "Cancelled."; press_enter; return ;;
+    esac
+
+    if [[ -z "$dir" ]]; then
+        echo -e "${RED}No path given.${NC}"; press_enter; return
+    fi
+    if [[ ! -d "$dir" ]]; then
+        local mk
+        read -rp "'$dir' does not exist. Create it? [y/N]: " mk
+        [[ "$mk" =~ ^[Yy]$ ]] || { echo "Cancelled."; press_enter; return; }
+        mkdir -p "$dir" || { echo -e "${RED}Could not create $dir.${NC}"; press_enter; return; }
+        chown "$user:$owner_grp" "$dir"
+    fi
+
+    local dest="$dir/ubuntu-server-setup.sh"
+    if [[ -e "$dest" ]]; then
+        local ow
+        read -rp "$dest exists. Overwrite? [y/N]: " ow
+        [[ "$ow" =~ ^[Yy]$ ]] || { echo "Cancelled."; press_enter; return; }
+    fi
+
+    local tmp
+    tmp=$(mktemp)
+    echo "Downloading latest version..."
+    if curl -fsSL "$url" -o "$tmp"; then
+        install -m 755 -o "$user" -g "$owner_grp" "$tmp" "$dest"
+        echo -e "${GREEN}Saved to $dest${NC}"
+        echo "Run it with: sudo bash $dest"
+    else
+        echo -e "${RED}Download failed (check network / URL).${NC}"
+    fi
+    rm -f "$tmp"
+    press_enter
+}
+
 main_menu() {
     while true; do
         show_config
@@ -1192,6 +1372,9 @@ main_menu() {
         echo "  9) Setup insecure Docker registries"
         echo " 10) Deploy Woodpecker CI agent"
         echo " 11) CI/CD health check (system, Docker, registry, Woodpecker agent)"
+        echo " 12) Custom two-line bash prompt (install / remove)"
+        echo " 13) Install CLI productivity tools (fzf, tmux, btop)"
+        echo " 14) Download a local copy of this script (Desktop / home / custom path)"
         echo "  0) Exit"
         echo
         read -rp "Choice: " choice
@@ -1207,6 +1390,9 @@ main_menu() {
             9) setup_insecure_registries ;;
             10) deploy_woodpecker_agent ;;
             11) health_check ;;
+            12) install_custom_prompt ;;
+            13) install_cli_productivity_tools ;;
+            14) download_local_copy ;;
             0) echo "Bye."; exit 0 ;;
             *) echo -e "${RED}Invalid choice.${NC}"; sleep 1 ;;
         esac
