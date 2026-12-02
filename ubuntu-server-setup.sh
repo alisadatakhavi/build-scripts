@@ -1284,6 +1284,19 @@ install_cli_productivity_tools() {
     fi
 
     echo -e "${GREEN}fzf, tmux and btop installed.${NC}"
+    cat <<'GUIDE'
+
+Quick guide
+  fzf   (open a new shell first, or run: source ~/.bashrc)
+        Ctrl+R  search command history     Ctrl+T  insert a file path
+        Alt+C   cd into a directory        Esc     cancel
+  tmux  (keeps work running if SSH drops; press Ctrl+B, release, then the key)
+        tmux new -s work    start          tmux attach -t work   return
+        Ctrl+B d  detach    Ctrl+B c  new window    Ctrl+B n  next window
+        Ctrl+B %  split left/right         Ctrl+B "  split top/bottom
+  btop  (needs a terminal of at least 80x24; check with: stty size)
+        q  quit    Esc  menu    f  filter    e  tree view    1-4  show/hide boxes
+GUIDE
     press_enter
 }
 
@@ -1356,6 +1369,158 @@ download_local_copy() {
     press_enter
 }
 
+# ---------------------------------------------------------------------------
+# 15) Restrict SSH logins to specific source IPs / subnets
+# ---------------------------------------------------------------------------
+
+SSH_RESTRICT_FILE="/etc/ssh/sshd_config.d/00-restrict-source.conf"
+
+# Validate a comma/space separated list of IPs and CIDRs; print it normalised,
+# comma separated (host bits cleared, loopback always included)
+normalize_cidrs() {
+    python3 -c '
+import sys, ipaddress
+items = sys.argv[1].replace(",", " ").split()
+if not items:
+    sys.exit(1)
+out = []
+for item in items + ["127.0.0.0/8", "::1"]:
+    try:
+        if "%" in item:
+            raise ValueError
+        net = str(ipaddress.ip_network(item, strict=False))
+    except ValueError:
+        sys.exit("Invalid IP or subnet: " + item)
+    if net.endswith("/0"):
+        sys.exit("/0 allows everyone; use the remove option instead")
+    if net not in out:
+        out.append(net)
+print(",".join(out))
+' "$1"
+}
+
+# ip_in_list ip cidr,cidr,... -> 0 if the address is covered
+ip_in_list() {
+    python3 -c '
+import sys, ipaddress
+ip = ipaddress.ip_address(sys.argv[1].split("%")[0])
+ip = getattr(ip, "ipv4_mapped", None) or ip
+sys.exit(0 if any(ip in ipaddress.ip_network(n) for n in sys.argv[2].split(",")) else 1)
+' "$1" "$2"
+}
+
+# Source addresses of the SSH sessions open right now
+ssh_client_ips() {
+    ss -Htnp state established 2>/dev/null | awk '/"sshd/{print $4}' \
+        | sed -E 's/:[0-9]+$//; s/^\[//; s/\]$//; s/^::ffff://' | sort -u
+}
+
+reload_sshd() {
+    # With socket activation the service may be idle; new connections then read
+    # the new config anyway
+    systemctl try-reload-or-restart ssh 2>/dev/null || systemctl try-reload-or-restart sshd 2>/dev/null
+}
+
+restrict_ssh_source() {
+    clear
+    echo -e "${YELLOW}--- Restrict SSH logins to source IPs / subnets ---${NC}"
+
+    if ! command -v sshd &>/dev/null; then
+        echo -e "${RED}OpenSSH server is not installed.${NC}"
+        press_enter
+        return
+    fi
+
+    if [[ -f "$SSH_RESTRICT_FILE" ]]; then
+        echo "Current restriction:"
+        sed -n 's/^Match Address \*,/  /p' "$SSH_RESTRICT_FILE" | tr -d '!'
+    else
+        echo "No restriction set by this script."
+    fi
+    echo
+    echo "  1) Set / replace allowed IPs and subnets"
+    echo "  2) Remove restriction"
+    echo "  0) Cancel"
+    local c
+    read -rp "Choice: " c
+
+    case "$c" in
+        1) ;;
+        2)
+            rm -f "$SSH_RESTRICT_FILE"
+            reload_sshd
+            echo -e "${GREEN}Restriction removed.${NC}"
+            press_enter
+            return
+            ;;
+        *) echo "Cancelled."; press_enter; return ;;
+    esac
+
+    local input allowed
+    echo "Enter the full allowed list, comma separated"
+    read -rp "(e.g. 192.168.1.10, 10.0.0.0/24): " input
+    if ! allowed=$(normalize_cidrs "$input"); then
+        echo -e "${RED}No changes made.${NC}"
+        press_enter
+        return
+    fi
+
+    echo
+    echo "SSH logins will be allowed only from:"
+    echo "$allowed" | tr ',' '\n' | sed 's/^/  /'
+
+    local ip outside=0
+    for ip in $(ssh_client_ips); do
+        if ! ip_in_list "$ip" "$allowed"; then
+            echo -e "${RED}WARNING: active SSH session from $ip is NOT in this list.${NC}"
+            outside=1
+        fi
+    done
+
+    local confirm
+    if (( outside )); then
+        echo -e "${RED}You may lock yourself out of this server.${NC}"
+        read -rp "Type 'yes' to apply anyway: " confirm
+        [[ "$confirm" == "yes" ]] || { echo "Aborted. No changes made."; press_enter; return; }
+    else
+        read -rp "Apply this restriction? [y/N]: " confirm
+        [[ "$confirm" =~ ^[Yy]$ ]] || { echo "Aborted. No changes made."; press_enter; return; }
+    fi
+
+    local backup=""
+    if [[ -f "$SSH_RESTRICT_FILE" ]]; then
+        backup=$(mktemp)
+        cp -p "$SSH_RESTRICT_FILE" "$backup"
+    fi
+
+    mkdir -p "${SSH_RESTRICT_FILE%/*}"
+    {
+        echo "# Managed by ubuntu-server-setup.sh (option 15)"
+        echo "Match Address *,!${allowed//,/,!}"
+        echo "    DenyUsers *"
+    } > "$SSH_RESTRICT_FILE"
+    chmod 644 "$SSH_RESTRICT_FILE"
+
+    # The config must parse AND actually deny an outside (documentation) address
+    local probe="203.0.113.254"
+    ip_in_list "$probe" "$allowed" && probe="198.51.100.254"
+    if sshd -t && sshd -T -C "user=root,host=probe,addr=${probe}" 2>/dev/null | grep -qx 'denyusers \*'; then
+        reload_sshd
+        echo -e "${GREEN}SSH restriction applied.${NC}"
+        echo "Keep this session open and test a new login before disconnecting."
+    else
+        if [[ -n "$backup" ]]; then
+            cp -p "$backup" "$SSH_RESTRICT_FILE"
+        else
+            rm -f "$SSH_RESTRICT_FILE"
+        fi
+        echo -e "${RED}sshd rejected or ignored the new rule; reverted.${NC}"
+        echo "Check that /etc/ssh/sshd_config includes /etc/ssh/sshd_config.d/*.conf"
+    fi
+    [[ -n "$backup" ]] && rm -f "$backup"
+    press_enter
+}
+
 main_menu() {
     while true; do
         show_config
@@ -1375,6 +1540,7 @@ main_menu() {
         echo " 12) Custom two-line bash prompt (install / remove)"
         echo " 13) Install CLI productivity tools (fzf, tmux, btop)"
         echo " 14) Download a local copy of this script (Desktop / home / custom path)"
+        echo " 15) Restrict SSH logins to specific IPs / subnets"
         echo "  0) Exit"
         echo
         read -rp "Choice: " choice
@@ -1393,6 +1559,7 @@ main_menu() {
             12) install_custom_prompt ;;
             13) install_cli_productivity_tools ;;
             14) download_local_copy ;;
+            15) restrict_ssh_source ;;
             0) echo "Bye."; exit 0 ;;
             *) echo -e "${RED}Invalid choice.${NC}"; sleep 1 ;;
         esac

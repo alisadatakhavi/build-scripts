@@ -31,8 +31,64 @@ Docker status, SSH keys) then shows a menu:
 13. Install CLI productivity tools — fzf (Ctrl+R fuzzy history), tmux, btop
 14. Download a local copy of the latest script — asks where to save it (Desktop,
     user home, or a custom path) and sets ownership to the invoking user
+15. Restrict SSH logins to specific source IPs / subnets (IPv4 or IPv6) — writes
+    `/etc/ssh/sshd_config.d/00-restrict-source.conf`, warns if an active SSH
+    session falls outside the list; the same option removes it. Loopback is
+    always allowed. This is enforced by sshd at login; the port stays open
 
 Must be run as root (`sudo`). Netplan edits are backed up before being changed.
+
+## Using fzf, tmux and btop
+
+Install them with menu option 13.
+
+### fzf (fuzzy finder)
+
+Open a new shell after installing (or run `source ~/.bashrc`). Type a few
+letters to narrow the list, `Enter` to pick, `Esc` to cancel.
+
+| Command / key | Does |
+|---|---|
+| `Ctrl+R` | Search command history |
+| `Ctrl+T` | Insert a file path into the current command |
+| `Alt+C` | `cd` into a directory |
+| `vim "$(fzf)"` | Pick a file and open it |
+
+### tmux (sessions that survive SSH drops)
+
+For keys starting with `Ctrl+B`: press it, release, then press the next key.
+
+| Command / key | Does |
+|---|---|
+| `tmux new -s work` | Start a session named `work` |
+| `Ctrl+B` `d` | Detach (programs keep running) |
+| `tmux ls` | List sessions |
+| `tmux attach -t work` | Return to the session |
+| `Ctrl+B` `c` / `n` / `p` | New / next / previous window |
+| `Ctrl+B` `%` / `"` | Split left-right / top-bottom |
+| `Ctrl+B` arrow | Move between panes |
+| `Ctrl+B` `z` | Zoom the current pane (repeat to undo) |
+| `Ctrl+B` `[` | Scroll back (`q` to leave) |
+| `exit` | Close the current pane |
+
+### btop (resource monitor)
+
+Run `btop`.
+
+| Key | Does |
+|---|---|
+| `q` | Quit |
+| `Esc` | Menu (options and help) |
+| `f` | Filter processes |
+| `e` | Process tree view |
+| Left / Right | Change the sort column |
+| `t` / `k` | Terminate / kill the selected process |
+| `1` `2` `3` `4` | Show/hide CPU, memory, network, processes |
+
+**"Terminal size too small"**: the window has fewer columns or rows than btop
+needs (80x24 with all four boxes). Check with `stty size` (prints rows, then
+columns). Enlarge the window, reduce the font size, zoom the tmux pane
+(`Ctrl+B` `z`), or hide boxes with `1`-`4`.
 
 ## Running it on a server (one-liner)
 
