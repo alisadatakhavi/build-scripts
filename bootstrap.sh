@@ -6,7 +6,7 @@
 #
 set -euo pipefail
 
-REPO="iprimo/build-scripts"
+REPO="alisadatakhavi/build-scripts"
 BRANCH="main"
 SCRIPT="ubuntu-server-setup.sh"
 URL="https://raw.githubusercontent.com/${REPO}/${BRANCH}/${SCRIPT}"

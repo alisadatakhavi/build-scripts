@@ -2,7 +2,7 @@
 #
 # ubuntu-server-setup.sh
 # Interactive Ubuntu server configuration tool for dev / test / production boxes.
-# Pulled and run via bootstrap.sh from https://github.com/iprimo/build-scripts
+# Pulled and run via bootstrap.sh from https://github.com/alisadatakhavi/build-scripts
 #
 set -uo pipefail
 
@@ -1318,7 +1318,7 @@ download_local_copy() {
         return
     fi
 
-    local url="https://raw.githubusercontent.com/iprimo/build-scripts/main/ubuntu-server-setup.sh"
+    local url="https://raw.githubusercontent.com/alisadatakhavi/build-scripts/main/ubuntu-server-setup.sh"
     local desktop="$home/Desktop"
     [[ -d "$desktop" ]] || desktop="$home"
 

@@ -93,7 +93,7 @@ columns). Enlarge the window, reduce the font size, zoom the tmux pane
 ## Running it on a server (one-liner)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/iprimo/build-scripts/main/bootstrap.sh -o bootstrap.sh && sudo bash bootstrap.sh
+curl -fsSL https://raw.githubusercontent.com/alisadatakhavi/build-scripts/main/bootstrap.sh -o bootstrap.sh && sudo bash bootstrap.sh
 ```
 
 This downloads the small `bootstrap.sh` loader, which then fetches the
