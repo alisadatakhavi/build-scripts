@@ -1326,7 +1326,7 @@ download_local_copy() {
     local desktop="$home/Desktop"
     [[ -d "$desktop" ]] || desktop="$home"
 
-    echo "Where should it be saved? (user: $user)"
+    echo "Where should the build-scripts folder go? (user: $user)"
     echo "  1) Desktop        ($desktop)"
     echo "  2) User home      ($home)"
     echo "  3) Current path   ($PWD)"
@@ -1351,6 +1351,13 @@ download_local_copy() {
         read -rp "'$dir' does not exist. Create it? [y/N]: " mk
         [[ "$mk" =~ ^[Yy]$ ]] || { echo "Cancelled."; press_enter; return; }
         mkdir -p "$dir" || { echo -e "${RED}Could not create $dir.${NC}"; press_enter; return; }
+        chown "$user:$owner_grp" "$dir"
+    fi
+
+    # Keep the download in its own folder instead of loose in the chosen place
+    dir="${dir%/}/build-scripts"
+    if [[ ! -d "$dir" ]]; then
+        mkdir "$dir" || { echo -e "${RED}Could not create $dir.${NC}"; press_enter; return; }
         chown "$user:$owner_grp" "$dir"
     fi
 

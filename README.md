@@ -30,7 +30,8 @@ Docker status, SSH keys) then shows a menu:
     `~/.bashrc`) for the invoking user; the same option removes it
 13. Install CLI productivity tools — fzf (Ctrl+R fuzzy history), tmux, btop
 14. Download a local copy of the latest script — asks where to save it (Desktop,
-    user home, the current directory, or a custom path) and sets ownership to the invoking user
+    user home, the current directory, or a custom path) and sets ownership to the invoking user. The script is saved inside a
+    `build-scripts` folder at that location
 15. Restrict SSH logins to specific source IPs / subnets (IPv4 or IPv6) — writes
     `/etc/ssh/sshd_config.d/00-restrict-source.conf`, warns if an active SSH
     session falls outside the list; the same option removes it. Loopback is
@@ -93,7 +94,7 @@ columns). Enlarge the window, reduce the font size, zoom the tmux pane
 ## Running it on a server (one-liner)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/alisadatakhavi/build-scripts/main/bootstrap.sh -o bootstrap.sh && sudo bash bootstrap.sh
+mkdir -p ~/build-scripts && cd ~/build-scripts && curl -fsSL https://raw.githubusercontent.com/alisadatakhavi/build-scripts/main/bootstrap.sh -o bootstrap.sh && sudo bash bootstrap.sh
 ```
 
 This downloads the small `bootstrap.sh` loader, which then fetches the
