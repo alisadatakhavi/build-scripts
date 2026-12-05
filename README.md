@@ -94,7 +94,7 @@ columns). Enlarge the window, reduce the font size, zoom the tmux pane
 ## Running it on a server (one-liner)
 
 ```bash
-mkdir -p ~/build-scripts && cd ~/build-scripts && curl -fsSL https://raw.githubusercontent.com/alisadatakhavi/build-scripts/main/bootstrap.sh -o bootstrap.sh && sudo bash bootstrap.sh
+mkdir -p build-scripts && cd build-scripts && curl -fsSL https://raw.githubusercontent.com/alisadatakhavi/build-scripts/main/bootstrap.sh -o bootstrap.sh && sudo bash bootstrap.sh
 ```
 
 This downloads the small `bootstrap.sh` loader, which then fetches the

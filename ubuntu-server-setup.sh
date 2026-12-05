@@ -1355,7 +1355,8 @@ download_local_copy() {
     fi
 
     # Keep the download in its own folder instead of loose in the chosen place
-    dir="${dir%/}/build-scripts"
+    dir="${dir%/}"
+    [[ "${dir##*/}" == "build-scripts" ]] || dir="$dir/build-scripts"
     if [[ ! -d "$dir" ]]; then
         mkdir "$dir" || { echo -e "${RED}Could not create $dir.${NC}"; press_enter; return; }
         chown "$user:$owner_grp" "$dir"
