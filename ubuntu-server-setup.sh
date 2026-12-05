@@ -1322,7 +1322,7 @@ download_local_copy() {
         return
     fi
 
-    local url="https://raw.githubusercontent.com/alisadatakhavi/build-scripts/main/ubuntu-server-setup.sh"
+    local repo="alisadatakhavi/build-scripts" ref
     local desktop="$home/Desktop"
     [[ -d "$desktop" ]] || desktop="$home"
 
@@ -1363,7 +1363,16 @@ download_local_copy() {
 
     local tmp
     tmp=$(mktemp)
-    echo "Downloading latest version..."
+    # The branch URL is cached for several minutes; fetch the newest commit by ID
+    ref=$(curl -fsS --max-time 10 -H 'Accept: application/vnd.github.sha' \
+        "https://api.github.com/repos/${repo}/commits/main" 2>/dev/null)
+    if [[ ! "$ref" =~ ^[0-9a-f]{40}$ ]]; then
+        echo -e "${YELLOW}Could not look up the latest commit; the copy may be a few minutes old.${NC}"
+        ref=main
+    fi
+    local url="https://raw.githubusercontent.com/${repo}/${ref}/ubuntu-server-setup.sh"
+
+    echo "Downloading latest version (${ref:0:7})..."
     if curl -fsSL "$url" -o "$tmp"; then
         install -m 755 -o "$user" -g "$owner_grp" "$tmp" "$dest"
         echo -e "${GREEN}Saved to $dest${NC}"
