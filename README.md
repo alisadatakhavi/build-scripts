@@ -30,7 +30,7 @@ Docker status, SSH keys) then shows a menu:
     `~/.bashrc`) for the invoking user; the same option removes it
 13. Install CLI productivity tools — fzf (Ctrl+R fuzzy history), tmux, btop
 14. Download a local copy of the latest script — asks where to save it (Desktop,
-    user home, or a custom path) and sets ownership to the invoking user
+    user home, the current directory, or a custom path) and sets ownership to the invoking user
 15. Restrict SSH logins to specific source IPs / subnets (IPv4 or IPv6) — writes
     `/etc/ssh/sshd_config.d/00-restrict-source.conf`, warns if an active SSH
     session falls outside the list; the same option removes it. Loopback is

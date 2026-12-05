@@ -1310,7 +1310,11 @@ download_local_copy() {
 
     local user home owner_grp
     user=$(invoking_user)
-    home=$(invoking_home)
+    if [[ "$user" == "root" ]]; then
+        # SUDO_USER is lost after 'su' or 'sudo -i'; use the original login user
+        user=$(logname 2>/dev/null) || user=root
+    fi
+    home=$(getent passwd "$user" | cut -d: -f6)
     owner_grp=$(id -gn "$user")
     if [[ -z "$home" || ! -d "$home" ]]; then
         echo -e "${RED}Could not determine home directory for '$user'.${NC}"
@@ -1322,17 +1326,19 @@ download_local_copy() {
     local desktop="$home/Desktop"
     [[ -d "$desktop" ]] || desktop="$home"
 
-    echo "Where should it be saved?"
+    echo "Where should it be saved? (user: $user)"
     echo "  1) Desktop        ($desktop)"
     echo "  2) User home      ($home)"
-    echo "  3) Custom path"
+    echo "  3) Current path   ($PWD)"
+    echo "  4) Custom path"
     echo "  0) Cancel"
     local c dir
     read -rp "Choice: " c
     case "$c" in
         1) dir="$desktop" ;;
         2) dir="$home" ;;
-        3) read -rp "Directory path: " dir
+        3) dir="$PWD" ;;
+        4) read -rp "Directory path: " dir
            dir="${dir/#\~/$home}" ;;
         *) echo "Cancelled."; press_enter; return ;;
     esac
@@ -1539,7 +1545,7 @@ main_menu() {
         echo " 11) CI/CD health check (system, Docker, registry, Woodpecker agent)"
         echo " 12) Custom two-line bash prompt (install / remove)"
         echo " 13) Install CLI productivity tools (fzf, tmux, btop)"
-        echo " 14) Download a local copy of this script (Desktop / home / custom path)"
+        echo " 14) Download a local copy of this script (Desktop / home / current / custom path)"
         echo " 15) Restrict SSH logins to specific IPs / subnets"
         echo "  0) Exit"
         echo
